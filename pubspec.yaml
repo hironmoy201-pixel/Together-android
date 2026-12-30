@@ -1,6 +1,7 @@
 name: together
-description: Watch movies together, wherever you are.
+description: "Watch movies together, wherever you are."
 publish_to: "none"
+
 version: 0.1.0+1
 
 environment:
@@ -15,15 +16,15 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^4.0.0
   flutter_launcher_icons: ^0.14.4
+
 flutter:
   uses-material-design: true
-
   assets:
-    - assets/images/together_splash.png
+    - together_splash.png
 
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: "assets/images/together_app_icon.png"
+  image_path: "together_app_icon.png"
   adaptive_icon_background: "#101014"
-  adaptive_icon_foreground: "assets/images/together_app_icon.png"  
+  adaptive_icon_foreground: "together_app_icon.png"
