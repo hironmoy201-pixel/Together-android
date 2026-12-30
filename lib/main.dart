@@ -6,10 +6,9 @@ import 'package:flutter/material.dart';
 const Color purple = Color(0xFF9B72FF);
 const Color background = Color(0xFF101014);
 const Color cardColor = Color(0xFF1D1D25);
-const Color secondaryText = Color(0xFFAAAAAA);
+const Color muted = Color(0xFFAAAAAA);
 
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
   runApp(const TogetherApp());
 }
 
@@ -32,7 +31,6 @@ class TogetherApp extends StatelessWidget {
         appBarTheme: const AppBarTheme(
           backgroundColor: background,
           elevation: 0,
-          centerTitle: false,
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
@@ -48,8 +46,6 @@ class TogetherApp extends StatelessWidget {
   }
 }
 
-// SPLASH SCREEN
-
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -59,49 +55,29 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _scale;
-  late final Animation<double> _fade;
-  Timer? _timer;
+  late final AnimationController controller;
+  Timer? timer;
 
   @override
   void initState() {
     super.initState();
-
-    _controller = AnimationController(
+    controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1300),
-    );
+      duration: const Duration(milliseconds: 1200),
+    )..forward();
 
-    _scale = Tween<double>(begin: 0.55, end: 1).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.elasticOut,
-      ),
-    );
-
-    _fade = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeIn,
-    );
-
-    _controller.forward();
-
-    _timer = Timer(const Duration(milliseconds: 2500), () {
+    timer = Timer(const Duration(milliseconds: 2300), () {
       if (!mounted) return;
-
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => const HomePage(),
-        ),
+        MaterialPageRoute<void>(builder: (_) => const HomePage()),
       );
     });
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
-    _controller.dispose();
+    timer?.cancel();
+    controller.dispose();
     super.dispose();
   }
 
@@ -112,19 +88,23 @@ class _SplashScreenState extends State<SplashScreen>
         width: double.infinity,
         decoration: const BoxDecoration(
           gradient: RadialGradient(
-            center: Alignment.center,
             radius: 0.9,
-            colors: [
-              Color(0xFF29203D),
-              background,
-            ],
+            colors: [Color(0xFF29203D), background],
           ),
         ),
         child: Center(
           child: FadeTransition(
-            opacity: _fade,
+            opacity: CurvedAnimation(
+              parent: controller,
+              curve: Curves.easeIn,
+            ),
             child: ScaleTransition(
-              scale: _scale,
+              scale: Tween<double>(begin: 0.7, end: 1).animate(
+                CurvedAnimation(
+                  parent: controller,
+                  curve: Curves.easeOutBack,
+                ),
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -134,22 +114,19 @@ class _SplashScreenState extends State<SplashScreen>
                     height: 180,
                     fit: BoxFit.contain,
                   ),
-                  const SizedBox(height: 26),
+                  const SizedBox(height: 24),
                   const Text(
                     'TOGETHER',
                     style: TextStyle(
-                      fontSize: 32,
+                      fontSize: 31,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 5,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 9),
                   const Text(
                     'Different places. One experience.',
-                    style: TextStyle(
-                      color: secondaryText,
-                      fontSize: 14,
-                    ),
+                    style: TextStyle(color: muted),
                   ),
                 ],
               ),
@@ -161,8 +138,6 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-// MAIN NAVIGATION
-
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -173,28 +148,25 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int selectedIndex = 0;
 
-  final List<Widget> pages = const [
-    HomeScreen(),
-    RoomsScreen(),
-    MessagesScreen(),
-    ProfileScreen(),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final pages = [
+      const HomeScreen(),
+      const RoomsScreen(),
+      const MessagesScreen(),
+      const ProfileScreen(),
+    ];
+
     return Scaffold(
       body: SafeArea(
-        child: IndexedStack(
-          index: selectedIndex,
-          children: pages,
-        ),
+        child: IndexedStack(index: selectedIndex, children: pages),
       ),
       bottomNavigationBar: NavigationBar(
         backgroundColor: cardColor,
         indicatorColor: purple.withAlpha(45),
         selectedIndex: selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() => selectedIndex = index);
+        onDestinationSelected: (value) {
+          setState(() => selectedIndex = value);
         },
         destinations: const [
           NavigationDestination(
@@ -223,230 +195,173 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-// HOME SCREEN
-
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  void openRoom(BuildContext context, String type) {
+  void openRoom(BuildContext context, bool create) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => RoomSetupPage(roomType: type),
+        builder: (_) => RoomSetupPage(isCreating: create),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 18),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'TOGETHER',
-                style: TextStyle(
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 3,
-                ),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 30),
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'TOGETHER',
+              style: TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 3,
               ),
-              IconButton(
-                onPressed: () => _showMessage(
-                  context,
-                  'No new notifications.',
-                ),
-                icon: const Icon(Icons.notifications_none_rounded),
-                style: IconButton.styleFrom(
-                  backgroundColor: cardColor,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 34),
-          const Text(
-            'Different places.',
-            style: TextStyle(
-              fontSize: 29,
-              fontWeight: FontWeight.bold,
             ),
-          ),
-          const Text(
-            'One experience.',
-            style: TextStyle(
-              fontSize: 29,
-              fontWeight: FontWeight.bold,
-              color: purple,
+            IconButton(
+              onPressed: () => showMessage(context, 'No new notifications.'),
+              icon: const Icon(Icons.notifications_none_rounded),
+              style: IconButton.styleFrom(backgroundColor: cardColor),
             ),
+          ],
+        ),
+        const SizedBox(height: 32),
+        const Text(
+          'Different places.',
+          style: TextStyle(fontSize: 29, fontWeight: FontWeight.bold),
+        ),
+        const Text(
+          'One experience.',
+          style: TextStyle(
+            fontSize: 29,
+            fontWeight: FontWeight.bold,
+            color: purple,
           ),
-          const SizedBox(height: 14),
-          const Text(
-            'Watch movies and shows together, wherever you are.',
-            style: TextStyle(
-              color: secondaryText,
-              fontSize: 15,
-              height: 1.5,
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Watch movies and shows together, wherever you are.',
+          style: TextStyle(color: muted, height: 1.5),
+        ),
+        const SizedBox(height: 28),
+        ActionCard(
+          icon: Icons.add_circle_outline_rounded,
+          title: 'Create a room',
+          subtitle: 'Start a watch party with your friends',
+          action: 'Create room',
+          onTap: () => openRoom(context, true),
+        ),
+        const SizedBox(height: 15),
+        ActionCard(
+          icon: Icons.login_rounded,
+          title: 'Join a room',
+          subtitle: 'Enter a room code and watch together',
+          action: 'Join room',
+          onTap: () => openRoom(context, false),
+        ),
+        const SizedBox(height: 30),
+        const Text(
+          'Your experience',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 14),
+        const Row(
+          children: [
+            Expanded(
+              child: FeatureCard(
+                icon: Icons.sync_rounded,
+                title: 'Sync',
+                subtitle: 'Watch together',
+              ),
             ),
-          ),
-          const SizedBox(height: 32),
-
-          AnimatedActionCard(
-            icon: Icons.add_circle_outline_rounded,
-            title: 'Create a room',
-            subtitle: 'Start a watch party with your friends',
-            buttonText: 'Create room',
-            onTap: () => openRoom(context, 'Create'),
-          ),
-
-          const SizedBox(height: 17),
-
-          AnimatedActionCard(
-            icon: Icons.login_rounded,
-            title: 'Join a room',
-            subtitle: 'Enter a room code and watch together',
-            buttonText: 'Join room',
-            onTap: () => openRoom(context, 'Join'),
-          ),
-
-          const SizedBox(height: 32),
-
-          const Text(
-            'Your experience',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
+            SizedBox(width: 12),
+            Expanded(
+              child: FeatureCard(
+                icon: Icons.chat_rounded,
+                title: 'Chat',
+                subtitle: 'Stay connected',
+              ),
             ),
-          ),
-
-          const SizedBox(height: 15),
-
-          const Row(
-            children: [
-              Expanded(
-                child: InfoCard(
-                  icon: Icons.sync_rounded,
-                  title: 'Sync',
-                  subtitle: 'Watch together',
-                ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const Row(
+          children: [
+            Expanded(
+              child: FeatureCard(
+                icon: Icons.lock_outline_rounded,
+                title: 'Private',
+                subtitle: 'Your own rooms',
               ),
-              SizedBox(width: 12),
-              Expanded(
-                child: InfoCard(
-                  icon: Icons.chat_rounded,
-                  title: 'Chat',
-                  subtitle: 'Stay connected',
-                ),
+            ),
+            SizedBox(width: 12),
+            Expanded(
+              child: FeatureCard(
+                icon: Icons.people_outline_rounded,
+                title: 'Together',
+                subtitle: 'With friends',
               ),
-            ],
-          ),
-
-          const SizedBox(height: 12),
-
-          const Row(
-            children: [
-              Expanded(
-                child: InfoCard(
-                  icon: Icons.lock_outline_rounded,
-                  title: 'Private',
-                  subtitle: 'Your own rooms',
-                ),
-              ),
-              SizedBox(width: 12),
-              Expanded(
-                child: InfoCard(
-                  icon: Icons.people_outline_rounded,
-                  title: 'Together',
-                  subtitle: 'With friends',
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 24),
-        ],
-      ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
 
-// REUSABLE ACTION CARDS
-
-class AnimatedActionCard extends StatefulWidget {
+class ActionCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
-  final String buttonText;
+  final String action;
   final VoidCallback onTap;
 
-  const AnimatedActionCard({
+  const ActionCard({
     super.key,
     required this.icon,
     required this.title,
     required this.subtitle,
-    required this.buttonText,
+    required this.action,
     required this.onTap,
   });
 
   @override
-  State<AnimatedActionCard> createState() =>
-      _AnimatedActionCardState();
-}
-
-class _AnimatedActionCardState extends State<AnimatedActionCard> {
-  bool isPressed = false;
-
-  @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: widget.onTap,
-      onTapDown: (_) => setState(() => isPressed = true),
-      onTapUp: (_) => setState(() => isPressed = false),
-      onTapCancel: () => setState(() => isPressed = false),
-      child: AnimatedScale(
-        scale: isPressed ? 0.98 : 1,
-        duration: const Duration(milliseconds: 140),
+    return Material(
+      color: cardColor,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
         child: Container(
-          width: double.infinity,
           padding: const EdgeInsets.all(21),
           decoration: BoxDecoration(
-            color: cardColor,
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: purple.withAlpha(65),
-            ),
+            border: Border.all(color: purple.withAlpha(65)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                widget.icon,
-                color: purple,
-                size: 32,
-              ),
-              const SizedBox(height: 15),
+              Icon(icon, color: purple, size: 32),
+              const SizedBox(height: 14),
               Text(
-                widget.title,
+                title,
                 style: const TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                widget.subtitle,
-                style: const TextStyle(
-                  color: secondaryText,
-                ),
-              ),
+              Text(subtitle, style: const TextStyle(color: muted)),
               const SizedBox(height: 17),
               Row(
                 children: [
                   Text(
-                    widget.buttonText,
+                    action,
                     style: const TextStyle(
                       color: purple,
                       fontWeight: FontWeight.bold,
@@ -468,14 +383,12 @@ class _AnimatedActionCardState extends State<AnimatedActionCard> {
   }
 }
 
-// INFORMATION CARD
-
-class InfoCard extends StatelessWidget {
+class FeatureCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
 
-  const InfoCard({
+  const FeatureCard({
     super.key,
     required this.icon,
     required this.title,
@@ -493,25 +406,13 @@ class InfoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            color: purple,
-            size: 25,
-          ),
+          Icon(icon, color: purple, size: 25),
           const SizedBox(height: 12),
-          Text(
-            title,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
           Text(
             subtitle,
-            style: const TextStyle(
-              color: secondaryText,
-              fontSize: 12,
-            ),
+            style: const TextStyle(color: muted, fontSize: 12),
           ),
         ],
       ),
@@ -519,28 +420,18 @@ class InfoCard extends StatelessWidget {
   }
 }
 
-// ROOM SETUP
-
 class RoomSetupPage extends StatefulWidget {
-  final String roomType;
+  final bool isCreating;
 
-  const RoomSetupPage({
-    super.key,
-    required this.roomType,
-  });
+  const RoomSetupPage({super.key, required this.isCreating});
 
   @override
   State<RoomSetupPage> createState() => _RoomSetupPageState();
 }
 
 class _RoomSetupPageState extends State<RoomSetupPage> {
-  final TextEditingController nameController =
-      TextEditingController();
-
-  final TextEditingController codeController =
-      TextEditingController();
-
-  bool isPrivate = true;
+  final nameController = TextEditingController();
+  final codeController = TextEditingController();
 
   @override
   void dispose() {
@@ -549,47 +440,36 @@ class _RoomSetupPageState extends State<RoomSetupPage> {
     super.dispose();
   }
 
-  String createCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    final random = Random();
-
+  String generateCode() {
+    const characters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final random = Random.secure();
     return List.generate(
       6,
-      (_) => chars[random.nextInt(chars.length)],
+      (_) => characters[random.nextInt(characters.length)],
     ).join();
   }
 
-  void continueRoom() {
-    final isCreate = widget.roomType == 'Create';
-
+  void continueToRoom() {
     final roomName = nameController.text.trim();
-
-    final roomCode = isCreate
-        ? createCode()
+    final roomCode = widget.isCreating
+        ? generateCode()
         : codeController.text.trim().toUpperCase();
 
-    if (isCreate && roomName.isEmpty) {
-      _showMessage(
-        context,
-        'Please enter a room name.',
-      );
+    if (widget.isCreating && roomName.isEmpty) {
+      showMessage(context, 'Please enter a room name.');
+      return;
+    }
+    if (!widget.isCreating && roomCode.length < 4) {
+      showMessage(context, 'Please enter a valid room code.');
       return;
     }
 
-    if (!isCreate && roomCode.length < 4) {
-      _showMessage(
-        context,
-        'Please enter a valid room code.',
-      );
-      return;
-    }
-
-    Navigator.of(context).pushReplacement(
+    Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => DemoRoomPage(
-          roomName: isCreate ? roomName : 'Joined room',
+          roomName: widget.isCreating ? roomName : 'Joined room',
           roomCode: roomCode,
-          isHost: isCreate,
+          isHost: widget.isCreating,
         ),
       ),
     );
@@ -597,17 +477,13 @@ class _RoomSetupPageState extends State<RoomSetupPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isCreate = widget.roomType == 'Create';
-
     return Scaffold(
-      appBar: AppBar(
-        title: Text('${widget.roomType} room'),
-      ),
+      appBar: AppBar(title: Text(widget.isCreating ? 'Create room' : 'Join room')),
       body: ListView(
         padding: const EdgeInsets.all(22),
         children: [
           Icon(
-            isCreate
+            widget.isCreating
                 ? Icons.video_call_rounded
                 : Icons.meeting_room_rounded,
             color: purple,
@@ -615,25 +491,17 @@ class _RoomSetupPageState extends State<RoomSetupPage> {
           ),
           const SizedBox(height: 18),
           Text(
-            isCreate
-                ? 'Set up your watch party'
-                : 'Join your friends',
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-            ),
+            widget.isCreating ? 'Set up your watch party' : 'Join your friends',
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 10),
           const Text(
-            'This is a local prototype. Room codes are not connected to a server yet.',
-            style: TextStyle(
-              color: secondaryText,
-              height: 1.5,
-            ),
+            'Room creation and joining are currently a visual prototype. '
+            'A shared server is needed to connect different devices.',
+            style: TextStyle(color: muted, height: 1.5),
           ),
           const SizedBox(height: 28),
-
-          if (isCreate) ...[
+          if (widget.isCreating) ...[
             const Text('Room name'),
             const SizedBox(height: 9),
             TextField(
@@ -643,19 +511,6 @@ class _RoomSetupPageState extends State<RoomSetupPage> {
                 hintText: 'Friday movie night',
                 prefixIcon: Icon(Icons.movie_outlined),
               ),
-            ),
-            const SizedBox(height: 16),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: isPrivate,
-              activeThumbColor: purple,
-              title: const Text('Private room'),
-              subtitle: const Text(
-                'Only people with your code can join',
-              ),
-              onChanged: (value) {
-                setState(() => isPrivate = value);
-              },
             ),
           ] else ...[
             const Text('Room code'),
@@ -670,19 +525,15 @@ class _RoomSetupPageState extends State<RoomSetupPage> {
               ),
             ),
           ],
-
-          const SizedBox(height: 26),
-
+          const SizedBox(height: 24),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: purple,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 17),
             ),
-            onPressed: continueRoom,
-            child: Text(
-              isCreate ? 'Create room' : 'Join room',
-            ),
+            onPressed: continueToRoom,
+            child: Text(widget.isCreating ? 'Create room' : 'Join room'),
           ),
         ],
       ),
@@ -690,9 +541,7 @@ class _RoomSetupPageState extends State<RoomSetupPage> {
   }
 }
 
-// DEMO WATCH ROOM
-
-class DemoRoomPage extends StatefulWidget {
+class DemoRoomPage extends StatelessWidget {
   final String roomName;
   final String roomCode;
   final bool isHost;
@@ -705,18 +554,9 @@ class DemoRoomPage extends StatefulWidget {
   });
 
   @override
-  State<DemoRoomPage> createState() => _DemoRoomPageState();
-}
-
-class _DemoRoomPageState extends State<DemoRoomPage> {
-  bool isPlaying = false;
-
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Watch room'),
-      ),
+      appBar: AppBar(title: const Text('Watch room')),
       body: ListView(
         padding: const EdgeInsets.all(22),
         children: [
@@ -725,50 +565,210 @@ class _DemoRoomPageState extends State<DemoRoomPage> {
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: purple.withAlpha(65),
-              ),
+              border: Border.all(color: purple.withAlpha(65)),
             ),
-            child: Column(
+            child: const Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
-                  Icons.play_circle_outline,
-                  color: purple,
-                  size: 62,
-                ),
-                const SizedBox(height: 10),
-                const Text('Video player coming soon'),
-                const SizedBox(height: 5),
+                Icon(Icons.play_circle_outline, color: purple, size: 62),
+                SizedBox(height: 10),
+                Text('Video player coming soon'),
+                SizedBox(height: 5),
                 Text(
                   'Playback is not connected yet',
-                  style: TextStyle(
-                    color: secondaryText,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: muted, fontSize: 12),
                 ),
               ],
             ),
           ),
-
           const SizedBox(height: 22),
-
           Text(
-            widget.roomName,
-            style: const TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.bold,
-            ),
+            roomName,
+            style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
           ),
-
           const SizedBox(height: 8),
-
-          const Text(
-            'Share this code with your friends:',
-          ),
-
+          const Text('Share this code with your friends:'),
           const SizedBox(height: 10),
-
           Container(
             padding: const EdgeInsets.all(17),
-            decoration: BoxDe
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  roomCode,
+                  style: const TextStyle(
+                    fontSize: 23,
+                    letterSpacing: 4,
+                    fontWeight: FontWeight.bold,
+                    color: purple,
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => showMessage(
+                    context,
+                    'Copying room codes will be added with sharing support.',
+                  ),
+                  icon: const Icon(Icons.copy_rounded),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          ListTile(
+            tileColor: cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            leading: const Icon(Icons.person, color: purple),
+            title: const Text('You'),
+            subtitle: Text(isHost ? 'Host' : 'Guest preview'),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'This is a preview room. Other people cannot connect yet, '
+            'and playback and chat are not active.',
+            style: TextStyle(color: muted, height: 1.5),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class RoomsScreen extends StatelessWidget {
+  const RoomsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const EmptyPage(
+      icon: Icons.video_library_outlined,
+      title: 'Your rooms',
+      message: 'Your watch rooms will appear here.',
+    );
+  }
+}
+
+class MessagesScreen extends StatelessWidget {
+  const MessagesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const EmptyPage(
+      icon: Icons.chat_bubble_outline_rounded,
+      title: 'Messages',
+      message: 'Your conversations will appear here.',
+    );
+  }
+}
+
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final usernameController = TextEditingController();
+
+  @override
+  void dispose() {
+    usernameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(22),
+      children: [
+        const SizedBox(height: 20),
+        const Text(
+          'Your profile',
+          style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 10),
+        const Text(
+          'Set a username to help friends recognise you.',
+          style: TextStyle(color: muted),
+        ),
+        const SizedBox(height: 25),
+        const Text('Username'),
+        const SizedBox(height: 9),
+        TextField(
+          controller: usernameController,
+          decoration: const InputDecoration(
+            hintText: 'Enter your username',
+            prefixIcon: Icon(Icons.person_outline),
+          ),
+        ),
+        const SizedBox(height: 18),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: purple,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+          ),
+          onPressed: () {
+            final name = usernameController.text.trim();
+            if (name.isEmpty) {
+              showMessage(context, 'Please enter a username.');
+            } else {
+              showMessage(context, 'Username saved for this preview: $name');
+            }
+          },
+          child: const Text('Save profile'),
+        ),
+      ],
+    );
+  }
+}
+
+class EmptyPage extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String message;
+
+  const EmptyPage({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.message,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: purple, size: 55),
+            const SizedBox(height: 18),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+void showMessage(BuildContext context, String message) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(message)),
+  );
+}
