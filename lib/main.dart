@@ -494,6 +494,15 @@ class _RoomSetupPageState extends State<RoomSetupPage> {
   try {
     final client = Supabase.instance.client;
 
+    // Ensure that the user is authenticated.
+    if (client.auth.currentUser == null) {
+      await client.auth.signInAnonymously();
+    }
+
+    if (client.auth.currentUser == null) {
+      throw Exception('Anonymous sign-in failed. Please try again.');
+    }
+
     final response = widget.isCreating
         ? await client.rpc(
             'create_room',
