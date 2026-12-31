@@ -1,9 +1,16 @@
 import 'dart:async';
 import 'dart:math';
-
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const String supabasePublishableKey =
+    String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+
+String? startupError;
 
 const Color purple = Color(0xFF9B72FF);
+
 const Color background = Color(0xFF101014);
 const Color cardColor = Color(0xFF1D1D25);
 const Color muted = Color(0xFFAAAAAA);
