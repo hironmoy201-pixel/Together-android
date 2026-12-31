@@ -15,7 +15,28 @@ const Color background = Color(0xFF101014);
 const Color cardColor = Color(0xFF1D1D25);
 const Color muted = Color(0xFFAAAAAA);
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  try {
+    if (supabaseUrl.isEmpty || supabasePublishableKey.isEmpty) {
+      throw Exception('Supabase configuration is missing.');
+    }
+
+    await Supabase.initialize(
+      url: supabaseUrl,
+      anonKey: supabasePublishableKey,
+    );
+
+    final client = Supabase.instance.client;
+
+    if (client.auth.currentSession == null) {
+      await client.auth.signInAnonymously();
+    }
+  } catch (error) {
+    startupError = error.toString();
+  }
+
   runApp(const TogetherApp());
 }
 
