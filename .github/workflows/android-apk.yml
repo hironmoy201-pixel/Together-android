@@ -29,11 +29,11 @@ jobs:
 
       - name: Create Android platform
         run: flutter create --platforms=android .
-              - name: Check Android Internet permission
+
+      - name: Check Android Internet permission
         run: |
           echo "Checking Android Internet permission..."
           grep -n 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || echo "INTERNET PERMISSION NOT FOUND"
-
       - name: Install dependencies
         run: flutter pub get
 
