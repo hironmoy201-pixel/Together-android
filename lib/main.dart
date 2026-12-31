@@ -477,31 +477,67 @@ class _RoomSetupPageState extends State<RoomSetupPage> {
     ).join();
   }
 
-  void continueToRoom() {
-    final roomName = nameController.text.trim();
-    final roomCode = widget.isCreating
-        ? generateCode()
-        : codeController.text.trim().toUpperCase();
+  Future<void> continueToRoom() async {
+  final roomName = nameController.text.trim();
+  final roomCode = codeController.text.trim().toUpperCase();
 
-    if (widget.isCreating && roomName.isEmpty) {
-      showMessage(context, 'Please enter a room name.');
-      return;
+  if (widget.isCreating && roomName.isEmpty) {
+    showMessage(context, 'Please enter a room name.');
+    return;
+  }
+
+  if (!widget.isCreating && roomCode.length < 4) {
+    showMessage(context, 'Please enter a valid room code.');
+    return;
+  }
+
+  try {
+    final client = Supabase.instance.client;
+
+    final response = widget.isCreating
+        ? await client.rpc(
+            'create_room',
+            params: {'p_room_name': roomName},
+          )
+        : await client.rpc(
+            'join_room',
+            params: {'p_room_code': roomCode},
+          );
+
+    dynamic room = response;
+
+    if (room is List && room.isNotEmpty) {
+      room = room.first;
     }
-    if (!widget.isCreating && roomCode.length < 4) {
-      showMessage(context, 'Please enter a valid room code.');
-      return;
+
+    if (room is! Map) {
+      throw Exception('Unexpected room information received.');
     }
+
+    final actualRoomCode = room['room_code']?.toString() ?? '';
+    final actualRoomName =
+        room['room_name']?.toString() ?? 'Joined room';
+
+    if (actualRoomCode.isEmpty) {
+      throw Exception('Room code was not returned by the server.');
+    }
+
+    if (!mounted) return;
 
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => DemoRoomPage(
-          roomName: widget.isCreating ? roomName : 'Joined room',
-          roomCode: roomCode,
+          roomName: actualRoomName,
+          roomCode: actualRoomCode,
           isHost: widget.isCreating,
         ),
       ),
     );
+  } catch (error) {
+    if (!mounted) return;
+    showMessage(context, 'Unable to access room: $error');
   }
+}
 
   @override
   Widget build(BuildContext context) {
