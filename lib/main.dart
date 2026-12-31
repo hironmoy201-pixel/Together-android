@@ -747,6 +747,83 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final usernameController = TextEditingController();
+  bool isLoading = true;
+  bool isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    loadProfile();
+  }
+
+  Future<void> loadProfile() async {
+    try {
+      final client = Supabase.instance.client;
+      final user = client.auth.currentUser;
+
+      if (user != null) {
+        final profile = await client
+            .from('profiles')
+            .select('username')
+            .eq('user_id', user.id)
+            .maybeSingle();
+
+        if (profile != null) {
+          usernameController.text = profile['username'] ?? '';
+        }
+      }
+    } catch (error) {
+      if (mounted) {
+        showMessage(context, 'Unable to load profile: $error');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
+  }
+
+  Future<void> saveProfile() async {
+    final name = usernameController.text.trim();
+
+    if (name.isEmpty) {
+      showMessage(context, 'Please enter a username.');
+      return;
+    }
+
+    if (name.length < 3) {
+      showMessage(context, 'Username must have at least 3 characters.');
+      return;
+    }
+
+    setState(() => isSaving = true);
+
+    try {
+      final client = Supabase.instance.client;
+      final user = client.auth.currentUser;
+
+      if (user == null) {
+        throw Exception('User authentication required.');
+      }
+
+      await client.from('profiles').upsert({
+        'user_id': user.id,
+        'username': name,
+      }, onConflict: 'user_id');
+
+      if (mounted) {
+        showMessage(context, 'Your username has been saved!');
+      }
+    } catch (error) {
+      if (mounted) {
+        showMessage(context, 'Unable to save username: $error');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => isSaving = false);
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -774,6 +851,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 9),
         TextField(
           controller: usernameController,
+          enabled: !isLoading && !isSaving,
+          maxLength: 20,
           decoration: const InputDecoration(
             hintText: 'Enter your username',
             prefixIcon: Icon(Icons.person_outline),
@@ -786,21 +865,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 16),
           ),
-          onPressed: () {
-            final name = usernameController.text.trim();
-            if (name.isEmpty) {
-              showMessage(context, 'Please enter a username.');
-            } else {
-              showMessage(context, 'Username saved for this preview: $name');
-            }
-          },
-          child: const Text('Save profile'),
+          onPressed: isLoading || isSaving ? null : saveProfile,
+          child: Text(
+            isLoading
+                ? 'Loading...'
+                : isSaving
+                    ? 'Saving...'
+                    : 'Save profile',
+          ),
         ),
       ],
     );
   }
 }
-
 class EmptyPage extends StatelessWidget {
   final IconData icon;
   final String title;
