@@ -620,22 +620,131 @@ if (actualRoomId.isEmpty) {
   }
 }
 
-class DemoRoomPage extends StatelessWidget {
+class DemoRoomPage extends StatefulWidget {
+  final String roomId;
   final String roomName;
   final String roomCode;
   final bool isHost;
 
   const DemoRoomPage({
     super.key,
+    required this.roomId,
     required this.roomName,
     required this.roomCode,
     required this.isHost,
   });
 
   @override
+  State<DemoRoomPage> createState() => _DemoRoomPageState();
+}
+
+class _DemoRoomPageState extends State<DemoRoomPage> {
+  List<Map<String, dynamic>> members = [];
+  bool isLoading = true;
+  String? errorMessage;
+  RealtimeChannel? roomChannel;
+
+  @override
+  void initState() {
+    super.initState();
+    loadMembers();
+    subscribeToRoomChanges();
+  }
+
+  Future<void> loadMembers() async {
+    try {
+      final client = Supabase.instance.client;
+
+      final response = await client
+          .from('room_members')
+          .select('user_id, member_role, joined_at')
+          .eq('room_id', widget.roomId)
+          .order('joined_at');
+
+      final memberRows = List<Map<String, dynamic>>.from(response);
+
+      final userIds = memberRows
+          .map((member) => member['user_id'].toString())
+          .toList();
+
+      Map<String, String> usernames = {};
+
+      if (userIds.isNotEmpty) {
+        final profileResponse = await client
+            .from('profiles')
+            .select('user_id, username')
+            .inFilter('user_id', userIds);
+
+        for (final profile in profileResponse) {
+          usernames[profile['user_id'].toString()] =
+              profile['username'].toString();
+        }
+      }
+
+      final updatedMembers = memberRows.map((member) {
+        final userId = member['user_id'].toString();
+
+        return {
+          'username': usernames[userId] ?? 'Guest',
+          'role': member['member_role']?.toString() ?? 'guest',
+        };
+      }).toList();
+
+      if (!mounted) return;
+
+      setState(() {
+        members = updatedMembers;
+        isLoading = false;
+        errorMessage = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+        errorMessage = error.toString();
+      });
+    }
+  }
+
+  void subscribeToRoomChanges() {
+    final client = Supabase.instance.client;
+
+    roomChannel = client
+        .channel('room-members-${widget.roomId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'room_members',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: widget.roomId,
+          ),
+          callback: (payload) {
+            loadMembers();
+          },
+        )
+        .subscribe();
+  }
+
+  @override
+  void dispose() {
+    if (roomChannel != null) {
+      unawaited(
+        Supabase.instance.client.removeChannel(roomChannel!),
+      );
+    }
+
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Watch room')),
+      appBar: AppBar(
+        title: const Text('Watch room'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(22),
         children: [
@@ -649,7 +758,11 @@ class DemoRoomPage extends StatelessWidget {
             child: const Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.play_circle_outline, color: purple, size: 62),
+                Icon(
+                  Icons.play_circle_outline,
+                  color: purple,
+                  size: 62,
+                ),
                 SizedBox(height: 10),
                 Text('Video player coming soon'),
                 SizedBox(height: 5),
@@ -660,14 +773,23 @@ class DemoRoomPage extends StatelessWidget {
               ],
             ),
           ),
+
           const SizedBox(height: 22),
+
           Text(
-            roomName,
-            style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+            widget.roomName,
+            style: const TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.bold,
+            ),
           ),
+
           const SizedBox(height: 8),
+
           const Text('Share this code with your friends:'),
+
           const SizedBox(height: 10),
+
           Container(
             padding: const EdgeInsets.all(17),
             decoration: BoxDecoration(
@@ -678,7 +800,7 @@ class DemoRoomPage extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  roomCode,
+                  widget.roomCode,
                   style: const TextStyle(
                     fontSize: 23,
                     letterSpacing: 4,
@@ -686,31 +808,117 @@ class DemoRoomPage extends StatelessWidget {
                     color: purple,
                   ),
                 ),
-                IconButton(
-                  onPressed: () => showMessage(
-                    context,
-                    'Copying room codes will be added with sharing support.',
-                  ),
-                  icon: const Icon(Icons.copy_rounded),
-                ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          ListTile(
-            tileColor: cardColor,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            leading: const Icon(Icons.person, color: purple),
-            title: const Text('You'),
-            subtitle: Text(isHost ? 'Host' : 'Guest preview'),
+
+          const SizedBox(height: 25),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Participants',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                '${members.length} joined',
+                style: const TextStyle(
+                  color: purple,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 18),
+
+          const SizedBox(height: 14),
+
+          if (isLoading)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: CircularProgressIndicator(),
+              ),
+            )
+          else if (errorMessage != null)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  const Text(
+                    'Unable to load participants',
+                    style: TextStyle(color: muted),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    errorMessage!,
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 12,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: loadMembers,
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ),
+            )
+          else if (members.isEmpty)
+            const Text(
+              'No participants have joined yet.',
+              style: TextStyle(color: muted),
+            )
+          else
+            ...members.map((member) {
+              final isMemberHost = member['role'] == 'host';
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: purple.withAlpha(45),
+                    child: const Icon(
+                      Icons.person,
+                      color: purple,
+                    ),
+                  ),
+                  title: Text(member['username']),
+                  subtitle: Text(
+                    isMemberHost ? 'Host' : 'Guest',
+                    style: TextStyle(
+                      color: isMemberHost ? purple : muted,
+                    ),
+                  ),
+                  trailing: isMemberHost
+                      ? const Icon(
+                          Icons.star_rounded,
+                          color: purple,
+                        )
+                      : null,
+                ),
+              );
+            }),
+
+          const SizedBox(height: 20),
+
           const Text(
-            'This is a preview room. Other people cannot connect yet, '
-            'and playback and chat are not active.',
-            style: TextStyle(color: muted, height: 1.5),
+            'Video playback and messaging will be added in future updates.',
+            style: TextStyle(
+              color: muted,
+              height: 1.5,
+            ),
           ),
         ],
       ),
