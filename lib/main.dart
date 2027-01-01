@@ -523,23 +523,29 @@ class _RoomSetupPageState extends State<RoomSetupPage> {
       throw Exception('Unexpected room information received.');
     }
 
-    final actualRoomCode = room['room_code']?.toString() ?? '';
-    final actualRoomName =
-        room['room_name']?.toString() ?? 'Joined room';
+    final actualRoomId = room['room_id']?.toString() ?? '';
+final actualRoomCode = room['room_code']?.toString() ?? '';
+final actualRoomName =
+    room['room_name']?.toString() ?? 'Joined room';
+
+if (actualRoomId.isEmpty) {
+  throw Exception('Room ID was not returned by the server.');
+}
 
     if (actualRoomCode.isEmpty) {
       throw Exception('Room code was not returned by the server.');
     }
 
     if (!mounted) return;
-
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => DemoRoomPage(
-          roomName: actualRoomName,
-          roomCode: actualRoomCode,
-          isHost: widget.isCreating,
-        ),
+  
+ Navigator.of(context).push(
+     MaterialPageRoute<void>(
+         builder: (_) => DemoRoomPage(
+             roomId: actualRoomId,
+             roomName: actualRoomName,
+             roomCode: actualRoomCode,
+             isHost: widget.isCreating,
+         ),
       ),
     );
   } catch (error) {
